@@ -1,0 +1,75 @@
+import streamlit as st
+import requests
+import random
+import google.generativeai as genai
+
+# --- CONFIG ---
+API_KEY_GEMINI = "YOUR_GEMINI_API_KEY"
+genai.configure(api_key=API_KEY_GEMINI)
+model = genai.GenerativeModel('gemini-pro')
+
+# --- FUNCTION: FETCH REAL HOROSCOPE ---
+def get_daily_horoscope(sign):
+    # Folosim un API public pentru horoscop (Exemplu: Aztro sau similar)
+    # Nota: Unele API-uri pot necesita un mic abonament pentru volum mare
+    url = f"https://horoscope-app-api.vercel.app/api/v1/get-horoscope/daily?sign={sign}&day=TODAY"
+    try:
+        response = requests.get(url)
+        data = response.json()
+        return data['data']['horoscope_data'] # Returnează textul real al horoscopului
+    except:
+        return "The stars are currently shifting, focus on your inner light."
+
+# --- UI SETUP ---
+st.set_page_config(page_title="Aura AI: Professional Oracle", page_icon="⚖️")
+
+with st.sidebar:
+    st.title("🌌 Cosmic Settings")
+    user_sign = st.selectbox("Select Your Sign:", 
+        ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", 
+         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"])
+    st.write("---")
+    st.caption("Aura AI integrates real-time planetary data with Tarot archetypes.")
+
+st.title("🔮 Aura AI Tarot & Astrology")
+
+# User Query
+intent = st.text_input("What is your focus for today?", placeholder="My career path / My heart's desire")
+
+if st.button("ALIGN DESTINY"):
+    if intent:
+        with st.status("Fetching Celestial Data...", expanded=True) as status:
+            # 1. Get REAL Horoscope Data
+            real_horoscope = get_daily_horoscope(user_sign)
+            st.write("✅ Planetary alignment confirmed.")
+            
+            # 2. Draw Cards
+            cards = random.sample(["The Sun", "The Moon", "The Star", "The Tower", "The Lovers", "The Magician"], 3)
+            st.write(f"✅ Tarot energy synced: {', '.join(cards)}")
+            
+            # 3. Create Integrated AI Prompt
+            prompt = f"""
+            SYSTEM: You are a high-level Intuitive Guide in the US market.
+            DATA: Today's real horoscope for {user_sign} is: "{real_horoscope}".
+            TAROT CARDS: {cards[0]} (Past), {cards[1]} (Present), {cards[2]} (Future).
+            USER INTENTION: "{intent}"
+            
+            TASK: 
+            Synthesize the real astrological data with the Tarot cards. 
+            Explain how the current planetary movements (Horoscope) act as the 'weather' 
+            and the Tarot cards act as the 'map' for the user's question.
+            Tone: Empowering, professional, deeply insightful. Language: English.
+            """
+            
+            # 4. Generate Final Response
+            response = model.generate_content(prompt)
+            status.update(label="Reading Complete!", state="complete")
+
+        # DISPLAY RESULTS
+        st.subheader(f"✨ Daily Insight for {user_sign}")
+        st.info(f"**Real-Time Horoscope:** {real_horoscope}")
+        
+        st.divider()
+        st.markdown(response.text)
+    else:
+        st.warning("Please share your intention with the Oracle.")
